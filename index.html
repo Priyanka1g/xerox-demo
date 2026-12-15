@@ -4,72 +4,93 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Xerox Type Degrader — prototype by Priyanka</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Libre+Caslon+Text:ital@0;1&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
-  <h1>Xerox Type Degrader <span>— prototype by Priyanka</span></h1>
+  <h1>Xerox Type Degrader <em>— prototype by Priyanka</em></h1>
+  <span class="tag">vector · seeded · non-repeating</span>
 </header>
 
 <div class="app">
   <aside class="sidebar">
-    <section>
-      <h2>Input</h2>
-      <label class="field">Title
-        <input id="text" type="text" value="ARCHIVE" spellcheck="false" autocomplete="off">
-      </label>
-      <label class="upload">
-        <input id="file" type="file" accept=".svg,image/svg+xml">
-        <span>Upload outlined SVG…</span>
-      </label>
-      <p id="sourceNote" class="note"></p>
-    </section>
+    <div class="scroll">
+      <section>
+        <h2>Presets</h2>
+        <div class="presets">
+          <button type="button" data-preset="light">Light copy</button>
+          <button type="button" data-preset="third" class="on">3rd generation</button>
+          <button type="button" data-preset="worn">Worn archive</button>
+        </div>
+      </section>
 
-    <section>
-      <h2>Seed</h2>
-      <div class="row">
-        <input id="seed" type="number" min="0" step="1" value="1959">
-        <button id="randomize" type="button">Randomize</button>
-      </div>
-      <p class="note">Same seed + settings = same result. Every glyph occurrence gets its own parameters.</p>
-    </section>
+      <section>
+        <h2>Source</h2>
+        <input id="text" type="text" value="ARCHIVE" spellcheck="false" autocomplete="off" aria-label="Title">
+        <label class="upload">
+          <input id="file" type="file" accept=".svg,image/svg+xml">
+          <span>↑ Upload outlined SVG</span>
+        </label>
+        <p id="sourceNote" class="note"></p>
+      </section>
 
-    <section>
-      <h2>Effects</h2>
-      <div id="effects"></div>
-    </section>
+      <section>
+        <h2>Seed</h2>
+        <div class="seedrow">
+          <input id="seed" type="number" min="0" step="1" value="1959" aria-label="Seed">
+          <button id="randomize" type="button">↻ Randomize</button>
+        </div>
+        <p class="note">Each glyph occurrence gets its own parameters. Same seed, same result.</p>
+      </section>
 
-    <section>
-      <h2>Preview</h2>
-      <div class="row seg">
-        <label><input type="radio" name="layout" value="stack" checked> Stacked</label>
-        <label><input type="radio" name="layout" value="side"> Side by side</label>
-        <button id="fit" type="button" class="small">Fit</button>
-      </div>
-      <p class="note">Mouse wheel to zoom, drag to pan.</p>
-    </section>
+      <section>
+        <h2>Effects</h2>
+        <div id="effects"></div>
+      </section>
 
-    <section>
-      <h2>Export</h2>
-      <button id="export" type="button" class="primary">Export SVG</button>
-      <dl id="stats" class="stats"></dl>
-    </section>
-
-    <section>
-      <h2>Batch</h2>
-      <textarea id="batch" rows="6" spellcheck="false">ARCHIVE
+      <section>
+        <details>
+          <summary>Batch export</summary>
+          <textarea id="batch" rows="6" spellcheck="false">ARCHIVE
 TYPE SPECIMEN
 Bulletin No. 47
 MINUTES OF THE MEETING
 Annual Report 1968
 CONFIDENTIAL</textarea>
-      <button id="exportAll" type="button">Export all (ZIP)</button>
-      <p id="batchStatus" class="note"></p>
-    </section>
+          <button id="exportAll" type="button" class="ghost">Export all as ZIP</button>
+          <p id="batchStatus" class="note">One title per line → one SVG each.</p>
+        </details>
+      </section>
+    </div>
+
+    <div class="exportbar">
+      <div id="stats" class="stats"></div>
+      <p id="vectorCheck" class="check"></p>
+      <button id="export" type="button" class="primary">Export SVG</button>
+    </div>
   </aside>
 
   <main id="stageWrap">
+    <div class="toolbar">
+      <div id="modes" class="seg">
+        <button type="button" data-mode="wipe" class="on">Compare</button>
+        <button type="button" data-mode="stack">Stacked</button>
+        <button type="button" data-mode="side">Side by side</button>
+      </div>
+      <span class="hint">scroll to zoom · drag to pan</span>
+      <span class="spacer"></span>
+      <button id="loupeBtn" type="button" class="chip on">Loupe</button>
+      <span id="zoomLbl" class="zoom">100%</span>
+      <button id="fit" type="button" class="chip">Fit</button>
+    </div>
     <canvas id="stage"></canvas>
+    <div id="wipe" class="wipe" hidden>
+      <span class="lbl l">Degraded</span><span class="knob">⟷</span><span class="lbl r">Original</span>
+    </div>
+    <canvas id="loupe" class="loupe" hidden></canvas>
     <div id="busy" class="busy" hidden>processing…</div>
   </main>
 </div>

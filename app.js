@@ -9,11 +9,11 @@
   const PRECISION = 2;             // decimals in exported coordinates
 
   const EFFECTS = [
-    { id: 'rough',  name: 'Edge roughness',     value: 55 },
-    { id: 'erode',  name: 'Toner erosion',      value: 45 },
-    { id: 'accum',  name: 'Toner accumulation', value: 40 },
-    { id: 'frag',   name: 'Fragmentation',      value: 35 },
-    { id: 'speck',  name: 'Speckle / dust',     value: 45 },
+    { id: 'rough', name: 'Edge roughness' },
+    { id: 'erode', name: 'Toner erosion' },
+    { id: 'accum', name: 'Toner accumulation' },
+    { id: 'frag',  name: 'Fragmentation' },
+    { id: 'speck', name: 'Speckle / dust' },
   ];
 
   paper.setup(document.getElementById('stage'));
@@ -162,7 +162,7 @@
 
   function accumulate(shape, base, rng, amount, u, stats) {
     const blobs = clusteredBlobs(rng, base, amount, u, {
-      clusters: 5, density: 1.1, blobs: [2, 6], radius: [0.35, 2.2], spread: [0.6, 2.6], shift: [-0.2, 0.55],
+      clusters: 5, density: 1.1, blobs: [2, 6], radius: [0.3, 1.6], spread: [0.6, 2.6], shift: [-0.2, 0.55],
     });
     for (const g of blobs) shape = boolOp(shape, 'unite', mergeCluster(g, stats), stats);
     return shape;
@@ -172,7 +172,7 @@
     const baseArea = Math.abs(base.area);
     const keep = res => Math.abs(res.area) > baseArea * 0.6;      // stay legible
     const blobs = clusteredBlobs(rng, base, amount, u, {
-      clusters: 6, density: 1.0, blobs: [2, 7], radius: [0.4, 3.0], spread: [0.8, 3.5], shift: [-0.9, 0.3],
+      clusters: 6, density: 1.0, blobs: [2, 7], radius: [0.4, 2.6], spread: [0.8, 3.5], shift: [-0.9, 0.3],
     });
     // pinholes: toner drop-outs inside the solid areas
     const b = base.bounds, pins = [];
@@ -231,7 +231,7 @@
     const kFine = rng.range(0.16, 0.42), kFine2 = kFine * rng.range(2.1, 3.3);
     const kEnv = rng.range(0.018, 0.05), threshold = rng.range(-0.2, 0.35);
     const kSpike = rng.range(0.05, 0.13);
-    const amp = amount * u * 1.9 * rng.range(0.6, 1.5);
+    const amp = amount * u * 1.5 * rng.range(0.6, 1.5);
     const out = [];
     contoursOf(shape).forEach((c, ci) => {
       const L = c.length;
@@ -250,7 +250,7 @@
         const env = smoothstep(threshold - 0.2, threshold + 0.35, noise(t * kEnv + 50, row));
         let d = noise(t * kFine, row + 3.1) + 0.5 * noise(t * kFine2, row + 7.7);
         const spike = noise(t * kSpike + 90, row);
-        if (spike > 0.5) d += (spike - 0.5) * 4 * Math.sign(d || 1);
+        if (spike > 0.5) d += (spike - 0.5) * 2.5 * Math.sign(d || 1);
         pts.push(p.add(nm.multiply(amp * (0.1 + 0.9 * env) * d)));
         }
         s0 += cl;
@@ -419,25 +419,52 @@
 
   // ------------------------------------------------------------------------ UI
   const $ = id => document.getElementById(id);
+  const INK = '#161513', SHEET = '#fbfaf6', ACCENT = '#b8321f';
+  const PRESETS = {
+    light: { rough: 28, erode: 18, accum: 14, frag: 14, speck: 16 },
+    third: { rough: 46, erode: 34, accum: 28, frag: 30, speck: 30 },
+    worn:  { rough: 74, erode: 62, accum: 52, frag: 60, speck: 56 },
+  };
   const fx = {};
-  const effectsBox = $('effects');
+  for (const e of EFFECTS) fx[e.id] = { on: true, value: PRESETS.third[e.id] };
+
+  const rows = {};
   for (const e of EFFECTS) {
-    fx[e.id] = { on: true, value: e.value };
     const el = document.createElement('div');
     el.className = 'effect';
-    el.innerHTML = `<div class="head"><input type="checkbox" id="on-${e.id}" checked>
-      <label for="on-${e.id}">${e.name}</label><output id="val-${e.id}">${e.value}</output></div>
-      <input type="range" id="rng-${e.id}" min="0" max="100" value="${e.value}" aria-label="${e.name}">`;
-    effectsBox.appendChild(el);
-    el.querySelector('input[type=checkbox]').addEventListener('change', ev => {
-      fx[e.id].on = ev.target.checked; el.classList.toggle('off', !ev.target.checked); schedule();
-    });
-    el.querySelector('input[type=range]').addEventListener('input', ev => {
-      fx[e.id].value = +ev.target.value; $('val-' + e.id).textContent = ev.target.value; schedule();
+    el.innerHTML = `
+      <label class="switch" title="On / off"><input type="checkbox" checked><span></span></label>
+      <span class="name">${e.name}</span>
+      <output>${fx[e.id].value}</output>
+      <input type="range" min="0" max="100" value="${fx[e.id].value}" aria-label="${e.name}">`;
+    $('effects').appendChild(el);
+    const box = el.querySelector('input[type=checkbox]'), range = el.querySelector('input[type=range]');
+    const out = el.querySelector('output');
+    rows[e.id] = { el, range, out, box };
+    range.style.setProperty('--p', fx[e.id].value + '%');
+    box.addEventListener('change', () => { fx[e.id].on = box.checked; el.classList.toggle('off', !box.checked); markPreset(null); schedule(); });
+    range.addEventListener('input', () => {
+      fx[e.id].value = +range.value; out.textContent = range.value;
+      range.style.setProperty('--p', range.value + '%'); markPreset(null); schedule();
     });
   }
+  function markPreset(name) {
+    document.querySelectorAll('.presets button').forEach(b => b.classList.toggle('on', b.dataset.preset === name));
+  }
+  document.querySelectorAll('.presets button').forEach(b => b.addEventListener('click', () => {
+    const v = PRESETS[b.dataset.preset];
+    for (const id in v) {
+      const r = rows[id];
+      fx[id] = { on: true, value: v[id] };
+      r.box.checked = true; r.el.classList.remove('off');
+      r.range.value = v[id]; r.out.textContent = v[id]; r.range.style.setProperty('--p', v[id] + '%');
+    }
+    markPreset(b.dataset.preset);
+    schedule(0);
+  }));
 
-  let source = null, result = null, exportInfo = null, layout = 'stack';
+  let source = null, result = null, exportInfo = null;
+  let mode = 'wipe', wipe = 0.5, loupeOn = true;
   const getSeed = () => (Math.abs(parseInt($('seed').value, 10)) || 0) >>> 0;
 
   let timer = 0;
@@ -446,7 +473,6 @@
     $('busy').hidden = false;
     timer = setTimeout(run, delay);
   }
-
   function run(refit) {
     if (!source) return;
     result = process(source, getSeed(), fx);
@@ -456,55 +482,110 @@
     $('busy').hidden = true;
   }
 
+  // --- stage: a sheet of paper on the desk, original vs degraded
   const display = new paper.Layer();
   paper.project.addLayer(display);
+  let scene = null;   // { sheet, clipDeg, clipOrig, loupe: [...] }
+
+  function inked(d) { const cp = new paper.CompoundPath(d); cp.fillColor = INK; return cp; }
 
   function render(refit) {
     display.removeChildren();
-    const ink = '#141414';
-    const orig = new paper.Group();
-    source.glyphs.forEach(g => { const cp = new paper.CompoundPath(g.d); cp.fillColor = ink; orig.addChild(cp); });
-    const deg = new paper.Group();
-    result.glyphs.forEach(g => {
-      const s = g.shape.clone({ insert: false }); s.fillColor = ink; deg.addChild(s);
-      if (g.dust) { const d = g.dust.clone({ insert: false }); d.fillColor = ink; deg.addChild(d); }
+    const orig = source.glyphs.map(g => inked(g.d));
+    const deg = [];
+    result.glyphs.forEach(g => [g.shape, g.dust].forEach(it => {
+      if (it && !it.isEmpty()) { const c = it.clone({ insert: false }); c.fillColor = INK; deg.push(c); }
+    }));
+    const ob = orig.reduce((b, it) => b ? b.unite(it.bounds) : it.bounds, null);
+    let offset = P(0, 0);
+    if (mode === 'stack') offset = P(0, ob.height * 1.75);
+    if (mode === 'side') offset = P(ob.width + ob.height * 1.1, 0);
+    deg.forEach(it => it.translate(offset));
+    const content = ob.unite(new paper.Rectangle(ob.point.add(offset), ob.size));
+    const mx = Math.max(ob.height * 0.75, content.width * 0.06), my = ob.height * (mode === 'wipe' ? 0.95 : 0.7);
+    const sheetRect = content.expand(mx * 2, my * 2);
+    const sheet = new paper.Path.Rectangle(sheetRect);
+    sheet.fillColor = SHEET;
+    sheet.shadowColor = new paper.Color(0, 0, 0, 0.16);
+    sheet.shadowBlur = 28;
+    sheet.shadowOffset = P(0, 8);
+    display.addChild(sheet);
+
+    scene = { sheet: sheetRect, loupe: [] };
+    const addLoupe = (items, side) => items.forEach(it => {
+      const pts = [];
+      contoursOf(it).forEach(c => c.segments.forEach(s => pts.push(s.point.x, s.point.y)));
+      scene.loupe.push({ p2d: new Path2D(it.pathData), pts, side });
     });
-    const ob = orig.bounds;
-    const offset = layout === 'stack' ? P(0, ob.height * 1.55) : P(ob.width * 1.18, 0);
-    deg.translate(offset);
-    const fs = Math.max(6, source.u * 6.5);
-    const label = (txt, at) => new paper.PointText({ point: at, content: txt, fontSize: fs, fillColor: '#8a867c', fontFamily: 'Helvetica, Arial, sans-serif', fontWeight: 600 });
-    display.addChildren([
-      orig, deg,
-      label('ORIGINAL', P(ob.x, ob.y - fs * 1.6)),
-      label('DEGRADED  ·  seed ' + getSeed(), P(ob.x + offset.x, ob.y + offset.y - fs * 1.6)),
-    ]);
+    if (mode === 'wipe') {
+      scene.clipDeg = new paper.Path.Rectangle(sheetRect);
+      scene.clipOrig = new paper.Path.Rectangle(sheetRect);
+      const gd = new paper.Group([scene.clipDeg, ...deg]); gd.clipped = true;
+      const go = new paper.Group([scene.clipOrig, ...orig]); go.clipped = true;
+      display.addChildren([gd, go]);
+      updateWipe();
+    } else {
+      display.addChildren([...orig, ...deg]);
+      const fs = Math.max(6, source.u * 5.5);
+      const label = (txt, at) => new paper.PointText({ point: at, content: txt, fontSize: fs, fillColor: '#9a958a', fontFamily: 'IBM Plex Mono, monospace' });
+      display.addChildren([
+        label('ORIGINAL', P(ob.x, ob.y - fs * 1.8)),
+        label(`DEGRADED · SEED ${getSeed()}`, P(ob.x + offset.x, ob.y + offset.y - fs * 1.8)),
+      ]);
+    }
+    addLoupe(orig, 'orig');
+    addLoupe(deg, 'deg');
+    $('wipe').hidden = mode !== 'wipe';
     if (refit || !render.fitted) { fit(); render.fitted = true; }
+    placeOverlays();
+  }
+
+  function wipeX() { return scene.sheet.x + wipe * scene.sheet.width; }
+  function updateWipe() {
+    if (!scene || !scene.clipDeg) return;
+    const s = scene.sheet, x = wipeX();
+    scene.clipDeg.bounds = new paper.Rectangle(s.x, s.y, Math.max(0.01, x - s.x), s.height);
+    scene.clipOrig.bounds = new paper.Rectangle(x, s.y, Math.max(0.01, s.right - x), s.height);
+    placeOverlays();
+  }
+  function placeOverlays() {
+    if (!scene) return;
+    const v = paper.view;
+    if (mode === 'wipe') {
+      const top = v.projectToView(P(wipeX(), scene.sheet.y)), bottom = v.projectToView(P(wipeX(), scene.sheet.bottom));
+      const h = $('wipe');
+      h.style.left = top.x + 'px';
+      h.style.top = Math.max(0, top.y) + 'px';
+      h.style.height = Math.max(0, Math.min(stageWrap.clientHeight, bottom.y) - Math.max(0, top.y)) + 'px';
+    }
+    $('zoomLbl').textContent = Math.round(v.zoom * 100) + '%';
   }
 
   function fit() {
-    const b = display.bounds;
-    if (!b || !b.width) return;
-    const v = paper.view;
-    const z = Math.min(v.viewSize.width / (b.width * 1.12), v.viewSize.height / (b.height * 1.2));
-    v.zoom = z;
-    v.center = b.center;
+    if (!scene) return;
+    const b = scene.sheet, v = paper.view;
+    const top = 64;   // room for the toolbar
+    v.zoom = Math.min(v.viewSize.width / (b.width * 1.1), (v.viewSize.height - top) / (b.height * 1.1));
+    v.center = b.center.subtract(P(0, top / 2 / v.zoom));
+    placeOverlays();
   }
 
   function showStats() {
     const s = exportInfo, st = result.stats;
     const kb = s.bytes < 1024 ? s.bytes + ' B' : (s.bytes / 1024).toFixed(1) + ' KB';
     $('stats').innerHTML = `
-      <dt>Glyphs</dt><dd>${result.glyphs.length}</dd>
-      <dt>Path elements</dt><dd>${s.pathEls} <span style="color:var(--muted)">(${s.subpaths} subpaths)</span></dd>
-      <dt>Anchor points</dt><dd>${s.points.toLocaleString()}</dd>
-      <dt>File size</dt><dd>${kb}</dd>
-      <dt>Processed in</dt><dd>${Math.round(result.ms)} ms</dd>
-      <dt>Vector only</dt><dd class="${s.vectorOnly ? 'ok' : 'bad'}">${s.vectorOnly ? '✓ no filter / image / pattern' : '✗ check failed'}</dd>
-      ${st.fallbacks ? `<dt>Fallbacks</dt><dd>${st.fallbacks} op(s) kept previous shape</dd>` : ''}`;
+      <div><b>${s.pathEls}</b><span>paths</span></div>
+      <div><b>${s.points.toLocaleString()}</b><span>anchor points</span></div>
+      <div><b>${kb}</b><span>file size</span></div>
+      <div><b>${Math.round(result.ms)} ms</b><span>${result.glyphs.length} glyphs</span></div>`;
+    const ok = s.vectorOnly;
+    $('vectorCheck').className = 'check ' + (ok ? 'ok' : 'bad');
+    $('vectorCheck').textContent = ok
+      ? '✓ Vector only — no filter, image or pattern' + (st.fallbacks ? ` · ${st.fallbacks} op(s) fell back` : '')
+      : '✗ Non-vector content found — export blocked';
   }
 
-  // input
+  // --- input
   let textTimer = 0;
   $('text').addEventListener('input', () => {
     clearTimeout(textTimer);
@@ -512,7 +593,6 @@
       if (!font) return;
       source = textSource($('text').value || ' ');
       $('sourceNote').textContent = '';
-      render.fitted = false;
       run(true);
     }, 250);
   });
@@ -521,8 +601,8 @@
     if (!f) return;
     try {
       source = svgSource(await f.text(), f.name.replace(/\.svg$/i, ''));
-      $('sourceNote').textContent = `Using ${f.name}: ${source.glyphs.length} shape(s)` +
-        (source.open ? `, ${source.open} open path(s) ignored` : '') + '. Type in the title box to go back to text.';
+      $('sourceNote').textContent = `Using ${f.name} · ${source.glyphs.length} shape(s)` +
+        (source.open ? ` · ${source.open} open path(s) ignored` : '') + '. Type a title to switch back.';
       run(true);
     } catch (e) {
       $('sourceNote').textContent = 'Could not use that SVG: ' + e.message;
@@ -530,32 +610,32 @@
     ev.target.value = '';
   });
   $('seed').addEventListener('input', () => schedule());
-  $('randomize').addEventListener('click', () => {
-    $('seed').value = Math.floor(Math.random() * 1e6);
-    schedule(0);
-  });
-  document.querySelectorAll('input[name=layout]').forEach(r => r.addEventListener('change', ev => {
-    layout = ev.target.value; render(true);
+  $('randomize').addEventListener('click', () => { $('seed').value = Math.floor(Math.random() * 1e6); schedule(0); });
+  document.querySelectorAll('#modes button').forEach(b => b.addEventListener('click', () => {
+    mode = b.dataset.mode;
+    document.querySelectorAll('#modes button').forEach(x => x.classList.toggle('on', x === b));
+    render(true);
   }));
   $('fit').addEventListener('click', fit);
-
-  $('export').addEventListener('click', () => {
-    if (!exportInfo) return;
-    if (!vectorOnly(exportInfo.svg)) { alert('Export blocked: non-vector element found.'); return; }
-    download(new Blob([exportInfo.svg], { type: 'image/svg+xml' }), `${safeName(source.name)}_seed${getSeed()}.svg`);
+  $('loupeBtn').addEventListener('click', () => {
+    loupeOn = !loupeOn; $('loupeBtn').classList.toggle('on', loupeOn); if (!loupeOn) loupe.hidden = true;
   });
 
+  // --- export
+  $('export').addEventListener('click', () => {
+    if (!exportInfo) return;
+    if (!vectorOnly(exportInfo.svg)) return;
+    download(new Blob([exportInfo.svg], { type: 'image/svg+xml' }), `${safeName(source.name)}_seed${getSeed()}.svg`);
+  });
   $('exportAll').addEventListener('click', async () => {
     const lines = $('batch').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
     if (!lines.length || !font) return;
     const btn = $('exportAll'), status = $('batchStatus');
     btn.disabled = true;
-    const zip = new JSZip(), used = new Map(), seed = getSeed();
-    const t0 = performance.now();
+    const zip = new JSZip(), used = new Map(), seed = getSeed(), t0 = performance.now();
     let bad = 0;
     for (let i = 0; i < lines.length; i++) {
-      const res = process(textSource(lines[i]), hash(seed, i + 1, 104729), fx);
-      const out = buildSvg(res, lines[i]);
+      const out = buildSvg(process(textSource(lines[i]), hash(seed, i + 1, 104729), fx), lines[i]);
       if (!out.vectorOnly) { bad++; continue; }
       let name = safeName(lines[i]);
       const k = (used.get(name) || 0) + 1; used.set(name, k);
@@ -564,17 +644,19 @@
       status.textContent = `Processing ${i + 1} / ${lines.length}…`;
       await new Promise(r => setTimeout(r, 0));
     }
-    const secs = (performance.now() - t0) / 1000;
-    const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
-    download(blob, `xerox_batch_seed${seed}.zip`);
-    const per = secs / lines.length;
-    status.textContent = `${lines.length - bad} SVGs in ${secs.toFixed(1)} s (${(per * 1000).toFixed(0)} ms each)` +
-      ` → 5,000 titles ≈ ${Math.round(per * 5000 / 60)} min in the browser.`;
+    const secs = (performance.now() - t0) / 1000, per = secs / lines.length;
+    download(await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' }), `xerox_batch_seed${seed}.zip`);
+    status.textContent = `${lines.length - bad} SVGs in ${secs.toFixed(1)} s (${(per * 1000).toFixed(0)} ms each) → 5,000 titles ≈ ${Math.round(per * 5000 / 60)} min in the browser.`;
     btn.disabled = false;
   });
 
-  // zoom (wheel, around the cursor) and pan (drag)
-  const canvas = $('stage'), wrap = $('stageWrap');
+  // --- zoom, pan, wipe handle, loupe
+  const canvas = $('stage'), stageWrap = $('stageWrap');
+  const loupe = $('loupe'), lctx = loupe.getContext('2d');
+  const LOUPE = 190;
+  loupe.width = loupe.height = LOUPE * devicePixelRatio;
+  loupe.style.width = loupe.style.height = LOUPE + 'px';
+
   canvas.addEventListener('wheel', e => {
     e.preventDefault();
     const v = paper.view, rect = canvas.getBoundingClientRect();
@@ -583,21 +665,73 @@
     const ratio = v.zoom / z;
     v.zoom = z;
     v.center = mouse.add(v.center.subtract(mouse).multiply(ratio));
+    placeOverlays();
+    drawLoupe(e.clientX, e.clientY);
   }, { passive: false });
+
   let drag = null;
-  canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY }; wrap.classList.add('dragging'); canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointerdown', e => {
+    drag = { x: e.clientX, y: e.clientY }; stageWrap.classList.add('dragging');
+    canvas.setPointerCapture(e.pointerId); loupe.hidden = true;
+  });
   canvas.addEventListener('pointermove', e => {
-    if (!drag) return;
+    if (!drag) { drawLoupe(e.clientX, e.clientY); return; }
     const v = paper.view;
     v.center = v.center.subtract(P(e.clientX - drag.x, e.clientY - drag.y).divide(v.zoom));
     drag = { x: e.clientX, y: e.clientY };
+    placeOverlays();
   });
-  const endDrag = () => { drag = null; wrap.classList.remove('dragging'); };
+  const endDrag = () => { drag = null; stageWrap.classList.remove('dragging'); };
   canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', endDrag);
+  canvas.addEventListener('pointerleave', () => { loupe.hidden = true; });
+
+  const knob = $('wipe');
+  let wiping = false;
+  knob.addEventListener('pointerdown', e => { wiping = true; knob.setPointerCapture(e.pointerId); e.preventDefault(); });
+  knob.addEventListener('pointermove', e => {
+    if (!wiping || !scene) return;
+    const rect = canvas.getBoundingClientRect();
+    const p = paper.view.viewToProject(P(e.clientX - rect.left, 0));
+    wipe = Math.min(1, Math.max(0, (p.x - scene.sheet.x) / scene.sheet.width));
+    updateWipe();
+  });
+  knob.addEventListener('pointerup', () => { wiping = false; });
+
+  /** Magnifier: redraws the real vector paths at 3x, with anchor points, so edges stay sharp. */
+  function drawLoupe(cx, cy) {
+    if (!loupeOn || !scene) { loupe.hidden = true; return; }
+    const rect = canvas.getBoundingClientRect();
+    const vx = cx - rect.left, vy = cy - rect.top;
+    const v = paper.view, pp = v.viewToProject(P(vx, vy));
+    if (!scene.sheet.contains(pp)) { loupe.hidden = true; return; }
+    const dpr = devicePixelRatio, z = v.zoom * 3, half = LOUPE / 2;
+    lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    lctx.fillStyle = SHEET; lctx.fillRect(0, 0, LOUPE, LOUPE);
+    lctx.setTransform(dpr * z, 0, 0, dpr * z, dpr * (half - pp.x * z), dpr * (half - pp.y * z));
+    const r = half / z, x = mode === 'wipe' ? wipeX() : null;
+    const visible = side => mode !== 'wipe' || (side === 'deg' ? pp.x <= x : pp.x > x);
+    for (const l of scene.loupe) {
+      if (!visible(l.side)) continue;
+      lctx.fillStyle = INK; lctx.fill(l.p2d, 'nonzero');
+      lctx.strokeStyle = ACCENT; lctx.lineWidth = 1 / z; lctx.stroke(l.p2d);
+      lctx.fillStyle = ACCENT;
+      const d = 2 / z;
+      for (let i = 0; i < l.pts.length; i += 2) {
+        const px = l.pts[i], py = l.pts[i + 1];
+        if (Math.abs(px - pp.x) < r && Math.abs(py - pp.y) < r) lctx.fillRect(px - d, py - d, 2 * d, 2 * d);
+      }
+    }
+    loupe.hidden = false;
+    const left = vx + 24 + LOUPE > stageWrap.clientWidth ? vx - 24 - LOUPE : vx + 24;
+    const top = vy + 24 + LOUPE > stageWrap.clientHeight ? vy - 24 - LOUPE : vy + 24;
+    loupe.style.left = left + 'px'; loupe.style.top = top + 'px';
+  }
+
   new ResizeObserver(() => {
-    paper.view.viewSize = new paper.Size(wrap.clientWidth, wrap.clientHeight);
-  }).observe(wrap);
+    paper.view.viewSize = new paper.Size(stageWrap.clientWidth, stageWrap.clientHeight);
+    placeOverlays();
+  }).observe(stageWrap);
 
   // test hook for automated checks
   window.XTD = {

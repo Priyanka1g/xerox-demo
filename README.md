@@ -29,7 +29,10 @@ no rasters, no SVG filters, no CSS effects.
 5. **Clean export.** Paths are simplified, coordinates rounded to 2 decimals, and holes kept as compound
    paths (non-zero winding). Each export is checked to contain no `<filter>`, `<image>` or `<pattern>`.
    The UI shows path count, anchor points and file size.
-6. **Batch.** Paste titles one per line and export a ZIP of SVGs (JSZip). The status line extrapolates
+6. **Studio UI.** Presets (light copy, 3rd-generation copy, worn archive), a wipe slider to compare
+   original and degraded on one sheet, stacked / side-by-side views, and a loupe that redraws the real
+   vector paths with their anchor points.
+7. **Batch.** Paste titles one per line and export a ZIP of SVGs (JSZip). The status line extrapolates
    the time for 5,000 titles.
 
 Every boolean operation is wrapped in try/catch. If one fails, that glyph keeps its previous shape instead
